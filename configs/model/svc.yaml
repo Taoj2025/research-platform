@@ -1,0 +1,5 @@
+name: svc
+params:
+  C: 1.0
+  kernel: rbf
+  gamma: scale

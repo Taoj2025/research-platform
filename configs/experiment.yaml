@@ -1,0 +1,21 @@
+defaults:
+  - dataset: breast_cancer
+  - _self_
+
+experiment_name: reslab_p0
+seed: 42
+
+# 交叉验证协议（所有模型共用同一组折，保证可比）
+cv:
+  n_splits: 5
+
+# 超参搜索
+tuning:
+  model: logistic
+  n_trials: 20
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: outputs/${now:%Y-%m-%d_%H-%M-%S}

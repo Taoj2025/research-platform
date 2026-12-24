@@ -3,21 +3,32 @@
 > 覆盖「数据采集 → 数据处理 → 数据分析 → 可视化 → 数据挖掘 → 特征建模 → 预测 → 模型部署 → 实验结果 → 论文写作」全流程的科研操作系统。
 > 方法论层继承 Supervisor-Skills，工程层借鉴 AgiLab 的可复现范式。详见 `../科研工作平台设计方案.md`。
 
-当前进度：**P1 数据链** —— 打通「采集 → 处理（契约强校验）→ EDA → 可视化 → 挖掘 → 特征 → 建模 → 评估 → MLflow」闭环。
+当前进度：**P3 部署链** —— 阶段 1–9 全部打通，从数据采集到模型上线服务形成闭环。
 
 ## 快速开始
 
 ```bash
 uv sync                     # 安装依赖（Python 3.12）
-uv run python run.py        # 建模主链（采集→处理→EDA→特征→建模→评估→MLflow）
+uv run python run.py        # 基线实验（采集→处理→EDA→特征→建模→评估→MLflow）
 uv run python analyze.py    # 分析链（EDA→可视化→挖掘：聚类/降维/异常检测）
+uv run python experiment.py # 方法学实验（交叉验证→Optuna 搜索→消融→多模型对比→论文图）
+uv run python claims.py     # 生成主张-证据链 docs/claims.md 并做门控校验
+uv run python deploy.py     # 部署（ONNX 导出→一致性校验→MLflow Registry）
+uv run uvicorn serve.app:app --port 8000   # 启动推理服务
+```
+
+常用覆盖：
+```bash
 uv run python run.py model=random_forest   # 切换模型
 uv run python run.py seed=7                # 覆盖随机种子
+uv run python experiment.py cv.n_splits=10 tuning.n_trials=50
 ```
 
 运行后：
 - 数据落盘 `data/raw/`、`data/interim/`、`data/processed/`
-- 报告与图表生成 `reports/`（`eda_*.html`、`quality_*.json`、`figures/`）
+- 报告与图表生成 `reports/`（`eda_*.html`、`quality_*.json`、`figures/`、`paper_figures/`、`experiments/`）
+- 主张证据链 `docs/claims.md`（**入库**，长期维护）
+- 部署产物 `models/`（ONNX + manifest.json，不入库，可重新生成）
 - 实验记录在 `mlruns/` 与 `mlflow.db`（可用 `uv run mlflow ui` 打开追踪面板）
 
 ## 阶段与模块对照
@@ -27,11 +38,12 @@ uv run python run.py seed=7                # 覆盖随机种子
 | 1 采集 | `src/reslab/ingest.py` | `run.py` |
 | 2 处理 | `src/reslab/process.py` + `src/reslab/contract.py` | `run.py` |
 | 3 分析 | `src/reslab/analysis.py` | `run.py` / `analyze.py` |
-| 4 可视化 | `src/reslab/viz.py` | `analyze.py` |
+| 4 可视化 | `src/reslab/viz.py` / `src/reslab/paper_figures.py` | `analyze.py` / `experiment.py` |
 | 5 挖掘 | `src/reslab/mining.py` | `analyze.py` |
 | 6 特征 | `src/reslab/features.py` | `run.py` |
-| 7 建模 | `src/reslab/model.py` | `run.py` |
-| 8 评估 | `src/reslab/evaluate.py` | `run.py` |
+| 7 建模 | `src/reslab/model.py` / `src/reslab/experiment.py` | `run.py` / `experiment.py` |
+| 8 评估 | `src/reslab/evaluate.py` / `src/reslab/claims.py` | `run.py` / `claims.py` |
+| 9 部署 | `src/reslab/deploy.py` + `serve/app.py` | `deploy.py` |
 
 ## 数据契约
 
@@ -50,6 +62,51 @@ schema:
 ```
 
 支持的 check 表达式：`isin:[a, b]`、`gte:`、`gt:`、`lte:`、`lt:`、`eq:`。
+
+## 方法学（experiment.py）
+
+| 能力 | 说明 |
+|---|---|
+| **交叉验证** | k 折分层 CV，报告均值±标准差；所有模型共用同一组折，保证可比 |
+| **超参搜索** | Optuna TPE，目标为 CV roc_auc；按模型定义搜索空间 |
+| **消融实验** | 逐项关闭管道组件，量化 ΔROC-AUC 贡献 |
+| **多模型对比** | 同一 CV 协议下横向评测 7 个候选模型，输出对比表 |
+
+产物落 `reports/experiments/`（对比表 CSV、消融表 CSV、最优超参 JSON）与 `reports/paper_figures/`（论文级 PNG+PDF）。
+
+## 主张-证据链（claims.py）
+
+生成 `docs/claims.md`：每条主张附 `run_id` / 图路径 / 数据版本指针。
+
+证据强度分五级，**措辞上限由等级决定**（用词的强弱跟着证据的强弱走）：
+
+| 等级 | 含义 | 措辞上限 |
+|---|---|---|
+| `L0_qualitative` | 仅定性观察 | suggests |
+| `L1_single_run` | 单次实验 | indicates |
+| `L2_cv` | 交叉验证 | demonstrates |
+| `L3_cv_ablation` | 交叉验证 + 消融 | establishes |
+| `L4_multi_dataset` | 多数据集印证 | strongly establishes |
+
+门控校验会检查每条主张的指针完整性（run 是否存在、图是否存在、等级与证据是否匹配），
+不一致即报告问题。
+
+## 部署（deploy.py / serve）
+
+```bash
+uv run python deploy.py                # 导出 ONNX + 一致性校验 + 注册 Registry
+uv run uvicorn serve.app:app --port 8000
+```
+
+部署包含一道**硬门槛**：ONNX 推理结果必须与 sklearn 原生结果一致（容差 1e-5），
+不一致直接抛错、拒绝部署——这是杜绝 train/serve skew 的最后一道防线。
+
+接口：
+
+| 端点 | 说明 |
+|---|---|
+| `GET /health` | 模型版本、特征维度、run_id（探活与灰度核对） |
+| `POST /predict` | 单条预测（pydantic 强校验维度） |
 
 ## 测试
 

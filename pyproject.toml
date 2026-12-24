@@ -8,7 +8,7 @@ packages = ["src/reslab"]
 [project]
 name = "reslab"
 version = "0.1.0"
-description = "科研工作平台 ResLab —— 数据采集→建模→部署→论文 一体化科研平台（P0 骨架）"
+description = "科研工作平台 ResLab —— 数据采集→建模→部署→论文 一体化科研平台"
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=1.26",
@@ -23,12 +23,21 @@ dependencies = [
     "seaborn>=0.13.2",
     "plotly>=7.3.0",
     "pandera>=0.37.1",
+    "optuna>=5.1.0",
+    "onnx>=1.24.0",
+    "onnxruntime>=1.32.0",
+    "skl2onnx>=1.21.0",
+    "shap>=0.54.1",
+    "fastapi>=0.168.0",
+    "uvicorn>=0.58.0",
+    "pydantic>=2.14.0",
 ]
 
 [dependency-groups]
 dev = [
     "dvc>=3.67.1",
     "pytest>=8.0",
+    "httpx2>=2.18.0",
 ]
 
 [tool.pytest.ini_options]

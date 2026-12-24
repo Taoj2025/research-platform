@@ -12,6 +12,14 @@ DATA_EXTERNAL = ROOT / "data" / "external"
 
 REPORTS = ROOT / "reports"
 FIGURES = REPORTS / "figures"
+PAPER_FIGURES = REPORTS / "paper_figures"  # 论文级图（编号绑定）
+
+DOCS = ROOT / "docs"
+CLAIMS = DOCS / "claims.md"
+
+MODELS = ROOT / "models"  # 导出模型产物
+ONNX = MODELS / "onnx"
+SERVE = ROOT / "serve"  # 推理服务
 
 MLRUNS = ROOT / "mlruns"
 MLFLOW_DB = ROOT / "mlflow.db"  # MLflow 3.x 推荐 SQLite 后端

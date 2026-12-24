@@ -27,8 +27,15 @@ mlflow.db
 # 运行产物（可复现，不入库）
 outputs/
 reports/figures/
+reports/paper_figures/
+reports/experiments/
 reports/*.html
 reports/*.json
+
+# 部署产物（由 deploy.py 重新生成）
+models/
+
+# 说明：docs/claims.md 是长期维护的证据链，**纳入版本控制**（例外于上面的产物规则）
 
 # 论文编译产物
 paper/*.aux

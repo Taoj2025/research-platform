@@ -1,0 +1,14 @@
+defaults:
+  - dataset: breast_cancer
+  - model: logistic
+  - _self_
+
+experiment_name: reslab_p0
+seed: 42
+registry_name: reslab-breast-cancer
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: outputs/${now:%Y-%m-%d_%H-%M-%S}
