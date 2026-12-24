@@ -57,7 +57,40 @@ schema:
 uv run pytest tests -q
 ```
 
+## 溯源链
+
+每个 MLflow run 自动记录溯源信息，可回答「这个指标来自哪个 commit、哪个数据版本」：
+
+| 参数 | 含义 |
+|---|---|
+| `prov_git_commit` / `prov_git_branch` / `prov_git_dirty` | 代码版本（dirty=True 表示工作区有未提交改动） |
+| `prov_dvc_raw` / `prov_dvc_interim` / `prov_dvc_processed` | 三层数据版本的 DVC hash |
+| `data_contract_version` | 数据契约版本 |
+
+数据版本由 DVC 管理：`data/raw.dvc`、`data/interim.dvc`、`data/processed.dvc` 是指针文件，
+实体在 `.dvc/cache/`。接入远端存储后即可跨机拉取：
+
+```bash
+bash scripts/dvc_remote_setup.sh <remote名> <路径或URL>   # 例：s3 s3://<bucket>/reslab
+```
+
+远端配置与凭据写入 `~/.dvc/config`（用户级，**不入 Git**）。
+
+## CI
+
+`.github/workflows/ci.yml` 在每次 push/PR 执行：锁定依赖安装 → pytest → 跑实验并校验指标漂移
+（与基线 `accuracy=0.9825` / `f1=0.9861` / `roc_auc=0.9954` 不符即失败）。
+
 ## 可复现验收
 
-换一台机器，执行 `uv sync && uv run python run.py`，MLflow 中应得到相同的
-accuracy / f1 / roc_auc 指标（同 seed）。当前基线：`accuracy=0.9825`、`f1=0.9861`、`roc_auc=0.9954`。
+换一台机器，执行：
+
+```bash
+git clone <repo> && cd research-platform
+uv sync --locked
+uv run dvc pull          # 拉取数据（需已配置 remote）
+uv run python run.py
+```
+
+MLflow 中应得到相同的 accuracy / f1 / roc_auc 指标（同 seed）。
+当前基线：`accuracy=0.9825`、`f1=0.9861`、`roc_auc=0.9954`。
