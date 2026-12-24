@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 锁依赖 + 测试 + 复现校验
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: 同步依赖（严格按 uv.lock）
+        run: uv sync --locked --all-groups
+
+      - name: 运行测试
+        run: uv run pytest tests -q
+
+      - name: 复现实验并校验指标
+        run: |
+          uv run python run.py
+          uv run python - <<'PY'
+          import os
+          import sys
+
+          os.environ.setdefault("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+
+          import mlflow
+
+          mlflow.set_tracking_uri("sqlite:///mlflow.db")
+          exp = mlflow.get_experiment_by_name("reslab_p0")
+          assert exp is not None, "未找到实验 reslab_p0"
+
+          expected = {"accuracy": 0.9824561403508771, "f1": 0.9861111111111112, "roc_auc": 0.9953703703703703}
+          runs = mlflow.search_runs([exp.experiment_id], order_by=["attributes.start_time DESC"], max_results=1)
+          assert len(runs) > 0, "未找到任何 run"
+
+          run = runs[0]
+          failures = []
+          for key, want in expected.items():
+              got = run.data.metrics.get(key)
+              if got is None:
+                  failures.append(f"{key}: 缺失")
+              elif abs(got - want) > 1e-9:
+                  failures.append(f"{key}: 期望 {want}, 实际 {got}")
+
+          if failures:
+              print("指标漂移：")
+              for f in failures:
+                  print("  -", f)
+              sys.exit(1)
+
+          print(f"指标一致 (run_id={run.info.run_id}): " + ", ".join(f"{k}={v}" for k, v in expected.items()))
+          PY

@@ -19,6 +19,7 @@ from .ingest import ingest
 from .model import build_model
 from .paths import FIGURES, MLFLOW_DB, MLRUNS, REPORTS, file_uri
 from .process import process
+from .provenance import collect
 from .seed import set_seed
 
 
@@ -78,7 +79,7 @@ def run_experiment(cfg) -> dict:
         fig_path = FIGURES / "confusion_matrix.png"
         metrics = evaluate(y_test, y_pred, y_proba, save_fig=fig_path)
 
-        # 记录到 MLflow（数据版本/代码 commit 由 DVC + Git 在后续阶段注入）
+        # 记录到 MLflow：参数 + 指标 + 溯源（代码 commit / 数据版本 / 契约版本）
         params = {
             "model": cfg.model.name,
             "seed": cfg.seed,
@@ -87,6 +88,7 @@ def run_experiment(cfg) -> dict:
             **{f"data_{k}": v for k, v in meta.items()},
             "eda_n_rows": eda_stats["n_rows"],
             "eda_n_features": eda_stats["n_features"],
+            **collect(cfg.dataset.name),
         }
         mlflow.log_params(params)
         mlflow.log_metrics(metrics)
