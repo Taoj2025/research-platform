@@ -20,6 +20,9 @@ dependencies = [
     "mlflow>=2.12",
     "pyyaml>=6.0",
     "omegaconf>=2.3",
+    "seaborn>=0.13.2",
+    "plotly>=7.3.0",
+    "pandera>=0.37.1",
 ]
 
 [dependency-groups]

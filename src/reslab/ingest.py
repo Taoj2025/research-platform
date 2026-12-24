@@ -12,7 +12,10 @@ from .paths import DATA_RAW
 
 
 def ingest(dataset_name: str = "breast_cancer") -> Path:
-    """采集示例数据集并落盘为 raw CSV，返回输出路径。"""
+    """采集示例数据集并落盘为 raw CSV，返回输出路径。
+
+    幂等：重复执行覆盖同一份快照，产出字节一致。
+    """
     raw_dir = DATA_RAW / dataset_name
     raw_dir.mkdir(parents=True, exist_ok=True)
 

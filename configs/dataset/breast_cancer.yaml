@@ -1,5 +1,24 @@
 name: breast_cancer
+version: "1.0"
 target: target
+source:
+  type: sklearn
+  path: data/raw/breast_cancer/breast_cancer.csv
+  license: "Public domain (scikit-learn bundled dataset)"
+  loader: load_breast_cancer
+columns_to_predict: [target]
 split:
   test_size: 0.2
   stratify: true
+
+# 数据契约（pandera 强校验）——见 src/reslab/contract.py
+# schema.columns 支持的键：dtype / nullable / checks
+# checks 为字符串表达式列表，由 contract.py 解析为 pandera Check
+schema:
+  columns:
+    target: {dtype: int8, nullable: false, checks: ["isin:[0, 1]"]}
+  features:
+    dtype: float64
+    nullable: false
+    min: 0.0
+    checks: ["gte:0.0"]

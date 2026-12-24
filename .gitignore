@@ -27,6 +27,8 @@ mlflow.db
 # 运行产物（可复现，不入库）
 outputs/
 reports/figures/
+reports/*.html
+reports/*.json
 
 # 论文编译产物
 paper/*.aux

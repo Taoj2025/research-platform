@@ -11,11 +11,13 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
+from .analysis import run_eda
+from .contract import load_contract
 from .evaluate import evaluate
 from .features import build_feature_pipeline
 from .ingest import ingest
 from .model import build_model
-from .paths import FIGURES, MLFLOW_DB, MLRUNS, file_uri
+from .paths import FIGURES, MLFLOW_DB, MLRUNS, REPORTS, file_uri
 from .process import process
 from .seed import set_seed
 
@@ -40,8 +42,12 @@ def run_experiment(cfg) -> dict:
         # 阶段 1：采集
         ingest(cfg.dataset.name)
 
-        # 阶段 2：处理
-        processed_path, meta = process(cfg.dataset.name, cfg.dataset.target)
+        # 阶段 2：处理（契约强校验 + interim 中间层）
+        contract = load_contract(cfg)
+        processed_path, meta = process(contract, cfg.dataset.name, cfg.dataset.target)
+
+        # 阶段 3：EDA（分析报告 + 论文级图）
+        eda_stats = run_eda(processed_path, cfg.dataset.name, cfg.dataset.target)
 
         # 读取建模就绪数据
         df = pd.read_parquet(processed_path)
@@ -79,10 +85,13 @@ def run_experiment(cfg) -> dict:
             "test_size": cfg.dataset.split.test_size,
             **dict(cfg.model.params),
             **{f"data_{k}": v for k, v in meta.items()},
+            "eda_n_rows": eda_stats["n_rows"],
+            "eda_n_features": eda_stats["n_features"],
         }
         mlflow.log_params(params)
         mlflow.log_metrics(metrics)
         mlflow.log_artifact(str(fig_path))
+        mlflow.log_artifact(str(REPORTS / f"eda_{cfg.dataset.name}.html"))
         mlflow.sklearn.log_model(pipeline, name="model", input_example=X_test.head(1))
 
         result = {**metrics, "run_id": run.info.run_id, "model": cfg.model.name}
