@@ -1,0 +1,8 @@
+# 统一换行符：仓库内 LF，检出按平台
+* text=auto
+
+# 保持脚本可执行语义（Windows 下无意义但跨平台一致）
+*.sh text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf

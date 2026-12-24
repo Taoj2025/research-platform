@@ -1,0 +1,5 @@
+name: breast_cancer
+target: target
+split:
+  test_size: 0.2
+  stratify: true
