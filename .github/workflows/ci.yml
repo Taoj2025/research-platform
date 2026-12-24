@@ -14,7 +14,7 @@ jobs:
   verify:
     name: 锁依赖 + 测试 + 复现校验
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
@@ -34,10 +34,7 @@ jobs:
         run: |
           uv run python run.py
           uv run python - <<'PY'
-          import os
           import sys
-
-          os.environ.setdefault("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
 
           import mlflow
 
@@ -49,7 +46,7 @@ jobs:
           runs = mlflow.search_runs([exp.experiment_id], order_by=["attributes.start_time DESC"], max_results=1)
           assert len(runs) > 0, "未找到任何 run"
 
-          run = runs[0]
+          run = mlflow.MlflowClient().get_run(runs["run_id"].iloc[0])
           failures = []
           for key, want in expected.items():
               got = run.data.metrics.get(key)
@@ -65,4 +62,36 @@ jobs:
               sys.exit(1)
 
           print(f"指标一致 (run_id={run.info.run_id}): " + ", ".join(f"{k}={v}" for k, v in expected.items()))
+          PY
+
+      - name: 方法学实验（交叉验证 + 超参搜索 + 消融）
+        run: uv run python experiment.py tuning.n_trials=8
+
+      - name: 主张证据链门控
+        run: uv run python claims.py
+
+      - name: 部署一致性校验（ONNX）
+        run: uv run python deploy.py
+
+      - name: 推理服务冒烟测试
+        run: |
+          uv run python - <<'PY'
+          import sys
+
+          from fastapi.testclient import TestClient
+
+          from serve.app import app
+
+          client = TestClient(app)
+          health = client.get("/health")
+          assert health.status_code == 200, f"/health 失败: {health.status_code}"
+
+          n_features = health.json()["n_features"]
+          resp = client.post("/predict", json={"features": [0.0] * n_features})
+          assert resp.status_code == 200, f"/predict 失败: {resp.status_code} {resp.text}"
+
+          bad = client.post("/predict", json={"features": [0.0]})
+          assert bad.status_code == 422, f"维度校验未生效: {bad.status_code}"
+
+          print("服务冒烟测试通过:", health.json())
           PY
