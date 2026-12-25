@@ -9,6 +9,7 @@
 
 ```bash
 uv sync                     # 安装依赖（Python 3.12）
+uv run streamlit run console.py   # 交互式操作台（可点击运行各阶段，推荐入口）
 uv run python run.py        # 基线实验（采集→处理→EDA→特征→建模→评估→MLflow）
 uv run python analyze.py    # 分析链（EDA→可视化→挖掘：聚类/降维/异常检测）
 uv run python experiment.py # 方法学实验（交叉验证→Optuna 搜索→消融→多模型对比→论文图）
@@ -16,6 +17,15 @@ uv run python claims.py     # 生成主张-证据链 docs/claims.md 并做门控
 uv run python deploy.py     # 部署（ONNX 导出→一致性校验→MLflow Registry）
 uv run uvicorn serve.app:app --port 8000   # 启动推理服务
 ```
+
+## 交互式操作台（console.py）
+
+不想记命令？用 Web 操作台：`uv run streamlit run console.py`，浏览器里**点选**即可走完整流程。
+
+- 侧边栏选模型 / 随机种子 / 测试集比例 / CV 折数 / Optuna trial 数；
+- 每个阶段一张卡片 + 「▶ 运行」按钮，**逐阶段点击运行**，结果内联展示；
+- 阶段之间带依赖提示（例如方法学/部署/主张需要先跑通前面的数据阶段）；
+- 底部「🚀 一键全流程」按依赖顺序跑通 采集→处理→建模→方法学→部署→主张。
 
 常用覆盖：
 ```bash

@@ -2,7 +2,10 @@
 
 PY := uv run python
 
-.PHONY: reproduce analyze experiment claims deploy serve test registry clean help
+console: ## 交互式操作台（Streamlit，可点击运行各阶段）
+	uv run streamlit run console.py
+
+.PHONY: console reproduce analyze experiment claims deploy serve test registry clean help
 
 reproduce: ## 一键复现基线实验（采集→处理→EDA→特征→建模→评估→MLflow）
 	$(PY) run.py
